@@ -76,6 +76,11 @@
         public string? RetrieveCoPQueryDataByRefId { get; set; }
         public string? RetrieveCoPQueryDataSearchByRefId { get; set; }
 
+        //Bank ATM Data
+        public string? RetrieveBankATMData { get; set; }
+        public string? RetrieveBankATMDataByRefId { get; set; }
+        public string? RetrieveBankATMDataSearch { get; set; }
+
 
         /* LFI Current Account */
         public string? RetrieveLfiCurrentAccountDetail { get; set; }
