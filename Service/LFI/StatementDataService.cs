@@ -1,24 +1,54 @@
-﻿using DataSharing_API.IService.LFI;
+﻿using DataSharing_API.Helper;
+using DataSharing_API.IService.LFI;
 
 namespace DataSharing_API.Service.LFI;
 
 public class StatementDataService : IStatementDataService
 {
-    private IDbConnection _idbConnection;
+    private readonly IDatasharingDbConnection _datasharingDbConnection;
     private readonly IOptions<StoredProcedureParams> _storedProcedureParams;
     private readonly DataSharingLogger _logger;
-    public StatementDataService(IDbConnection idbConnection, IOptions<StoredProcedureParams> storedProcedureParams,DataSharingLogger logger)
+    private readonly ConsentDataHelper _consentDataHelper;
+
+
+
+
+
+
+
+
+
+    public StatementDataService(IDatasharingDbConnection datasharingDbConnection,
+        IOptions<StoredProcedureParams> storedProcedureParams,
+        DataSharingLogger logger,
+        ConsentDataHelper consentDataHelper)
     {
-        _idbConnection = idbConnection;
+        _datasharingDbConnection = datasharingDbConnection;
         _storedProcedureParams = storedProcedureParams;
         _logger = logger;
+        _consentDataHelper = consentDataHelper;
     }
     public async Task<IEnumerable<StatementResponse>> GetStatementDataListAsync()
     {
         try
         {
-            var result = await _idbConnection.QueryAsync<StatementResponse>(
+            var consentRecords = await _consentDataHelper.GetDatasharingConsentRecordsAsync();
+            if (!consentRecords.Any())
+                return Enumerable.Empty<StatementResponse>();
+            var table = ConsentDataHelper.CreateConsentIdTable(consentRecords);
+
+            if (table.Rows.Count == 0)
+                return Enumerable.Empty<StatementResponse>();
+
+            var parameters = new DynamicParameters();
+
+            parameters.Add("@ConsentIds", table.AsTableValuedParameter("dbo.ConsentIdTableType")
+            );
+
+
+            var result = await _datasharingDbConnection.QueryAsync<StatementResponse>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveStatementData!,
+                parameters,
                 commandType: CommandType.StoredProcedure
             );
             return result.ToList();
@@ -36,7 +66,7 @@ public class StatementDataService : IStatementDataService
             var parameters = new DynamicParameters();
             parameters.Add("CorrelationId", CorrelationId, DbType.String);
 
-            var result = await _idbConnection.QueryFirstOrDefaultAsync<StatementResponse>(
+            var result = await _datasharingDbConnection.QueryFirstOrDefaultAsync<StatementResponse>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveStatementDataByRefId!,
                 parameters,
                 commandType: CommandType.StoredProcedure
@@ -53,7 +83,22 @@ public class StatementDataService : IStatementDataService
     {
         try
         {
+            var consentRecords = await _consentDataHelper.GetDatasharingConsentRecordsAsync();
+
+            if (!consentRecords.Any())
+                return Enumerable.Empty<StatementResponse>();
+
+            var table = ConsentDataHelper.CreateConsentIdTable(consentRecords);
+
+            if (table.Rows.Count == 0)
+                return Enumerable.Empty<StatementResponse>();
+
             var parameters = new DynamicParameters();
+
+            parameters.Add(
+                "@ConsentIds",
+                table.AsTableValuedParameter("dbo.ConsentIdTableType")
+            );
 
             parameters.Add("Fromdate", Fromdate, DbType.String);
             parameters.Add("Todate", Todate, DbType.String);
@@ -62,7 +107,7 @@ public class StatementDataService : IStatementDataService
             parameters.Add("StatementStatus", statementstatus, DbType.String);
             parameters.Add("TppOrganizationId", OrganizationId, DbType.String);
             parameters.Add("TppClientId", ClientId, DbType.String);
-            var result = await _idbConnection.QueryAsync<StatementResponse>(
+            var result = await _datasharingDbConnection.QueryAsync<StatementResponse>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveStatementDataSearchByRefId!,
                 parameters,
                 commandType: CommandType.StoredProcedure

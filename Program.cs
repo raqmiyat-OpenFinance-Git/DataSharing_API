@@ -1,19 +1,22 @@
+using DataSharing_API.Helper;
 using DataSharing_API.IService.LFI;
 using DataSharing_API.IService.TPP;
 using DataSharing_API.Service.LFI;
 using DataSharing_API.Service.TPP;
+using ServiceInitiationApi.Custom;
+
 
 internal class Program
 {
     private static readonly Logger _logger = LogManager.GetLogger("DataSharing_API.Logger");
     private static void Main(string[] args)
     {
-        
-    var builder = WebApplication.CreateBuilder(args);
+
+        var builder = WebApplication.CreateBuilder(args);
 
 
 
-        
+
         builder.Services.AddHttpClient("HttpClient")
         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
         {
@@ -60,6 +63,23 @@ internal class Program
             c.CustomSchemaIds(type => type.FullName); // avoids duplicate schema names
         });
 
+
+
+
+        builder.Services.AddScoped<IDatasharingDbConnection>(provider =>
+        {
+            var config = provider.GetRequiredService<IOptions<DataBaseConnectionParams>>().Value;
+            var cs = SqlConManager.GetConnectionString(config.DataSharingDBConnection!, config.IsEncrypted);
+            return new DatasharingDbConnection(cs);
+        });
+
+        builder.Services.AddScoped<IConsentDbConnection>(provider =>
+        {
+            var config = provider.GetRequiredService<IOptions<DataBaseConnectionParams>>().Value;
+            var cs = SqlConManager.GetConnectionString(config.ConsentDBConnection!, config.IsEncrypted);
+            return new ConsentDbConnection(cs);
+        });
+
         // ------------------------ Health Checks ------------------------
         builder.Services.AddHealthChecks();
 
@@ -83,7 +103,7 @@ internal class Program
         app.Run();
 
 
-       
+
     }
     private static void ConfigureApplicationSettings(IServiceCollection services, IConfiguration configuration)
     {
@@ -98,7 +118,7 @@ internal class Program
             var config = provider.GetRequiredService<IOptions<DataBaseConnectionParams>>().Value;
 
             var connectionString = SqlConManager.GetConnectionString(
-                config.DBConnection!,
+                config.DataSharingDBConnection!,
                 config.IsEncrypted
             );
 
@@ -107,7 +127,7 @@ internal class Program
             return dbConnection;
         });
 
-        
+
     }
     // EF Core DbContext
     private static void ConfigureBalanceDbContext(IServiceCollection services)
@@ -144,7 +164,8 @@ internal class Program
     private static void RegisterTransientServices(IServiceCollection services)
     {
         services.AddTransient<ConnectCustom>();
-        services.AddTransient<IBalanceDataService, BalanceDataService>();
+        services.AddTransient<IBalanceDataService, BalanceDataService>();   
+        services.AddTransient<IBankATMDataService, BankATMDataService>();
         services.AddTransient<ICustomerDataService, CustomerDataService>();
         services.AddTransient<IAccountDataService, AccountDataService>();
         services.AddTransient<IBeneficiariesDataService, BeneficiariesDataService>();
@@ -183,6 +204,7 @@ internal class Program
         services.AddTransient<ITppTransactionalDataService, TppTransactionalDataService>();
         services.AddTransient<ITppPartiesDataService, TppPartiesDataService>();
         services.AddTransient<ITppStatementDataService, TppStatementDataService>();
+        services.AddScoped<ConsentDataHelper>();
         services.AddTransient<HttpClientHandler>();
         services.AddTransient<Logger>(sp =>
         {
@@ -196,5 +218,5 @@ internal class Program
         services.AddSingleton<BaseLogger>();
         services.AddSingleton<DataSharingLogger>();
     }
-    
+
 }

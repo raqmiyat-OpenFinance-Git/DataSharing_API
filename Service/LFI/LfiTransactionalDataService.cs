@@ -1,32 +1,55 @@
-﻿using DataSharing_API.IService.LFI;
+﻿using DataSharing_API.Helper;
+using DataSharing_API.IService.LFI;
+using ServiceInitiationApi.Custom;
 
 namespace DataSharing_API.Service.LFI;
 
 public class LfiTransactionalDataService : ILfiTransactionalDataService
 {
-    private IDbConnection _idbConnection;
+    private readonly IDatasharingDbConnection _datasharingDbConnection;
+    private readonly IConsentDbConnection _consentDbConnection;
     private readonly IOptions<StoredProcedureParams> _storedProcedureParams;
     private readonly DataSharingLogger _logger;
-    public LfiTransactionalDataService(IDbConnection idbConnection, IOptions<StoredProcedureParams> storedProcedureParams,DataSharingLogger logger)
+    private readonly ConsentDataHelper _consentDataHelper;
+    public LfiTransactionalDataService(IDatasharingDbConnection datasharingDbConnection,
+            IConsentDbConnection consentDbConnection, IOptions<StoredProcedureParams> storedProcedureParams, DataSharingLogger logger, ConsentDataHelper consentDataHelper)
     {
-        _idbConnection = idbConnection;
+        _datasharingDbConnection = datasharingDbConnection;
+        _consentDbConnection = consentDbConnection;
         _storedProcedureParams = storedProcedureParams;
         _logger = logger;
+        _consentDataHelper = consentDataHelper;
     }
-    
+
 
     public async Task<IEnumerable<LfiTransactionalData>> GetTransactionalDataListAsync(string paymentCategory)
     {
         try
         {
-            var parameters = new DynamicParameters();
-            parameters.Add("PaymentCategory", paymentCategory, DbType.String);
+            var consentRecords = await _consentDataHelper.GetConsentRecordsAsync(paymentCategory);
 
-            var result = await _idbConnection.QueryAsync<LfiTransactionalData>(
+            if (!consentRecords.Any())
+                return Enumerable.Empty<LfiTransactionalData>();
+
+            var table = ConsentDataHelper.CreateConsentIdTable(consentRecords);
+
+            if (table.Rows.Count == 0)
+                return Enumerable.Empty<LfiTransactionalData>();
+
+            var parameters = new DynamicParameters();
+            parameters.Add(
+                "@ConsentIds",
+                table.AsTableValuedParameter("dbo.ConsentIdTableType")
+            );
+
+            var result = (await _datasharingDbConnection.QueryAsync<LfiTransactionalData>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveLfiTransactionalData!,
                 parameters,
                 commandType: CommandType.StoredProcedure
-            );
+            )).ToList();
+
+            MapConsentRecords(result, consentRecords);
+
             return result.ToList();
         }
         catch (Exception ex)
@@ -43,7 +66,7 @@ public class LfiTransactionalDataService : ILfiTransactionalDataService
             var parameters = new DynamicParameters();
             parameters.Add("RequestId", requestId, DbType.Int64);
 
-            var result = await _idbConnection.QueryFirstOrDefaultAsync<LfiTransactionalData>(
+            var result = await _datasharingDbConnection.QueryFirstOrDefaultAsync<LfiTransactionalData>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveLfiTransactionalDataByRefId!,
                 parameters,
                 commandType: CommandType.StoredProcedure
@@ -57,12 +80,23 @@ public class LfiTransactionalDataService : ILfiTransactionalDataService
         }
     }
 
-    public async Task<IEnumerable<LfiTransactionalData>> GetTransactionalDataSearchByIdAsync(string? fromdate, string? toDate, string? consentId, string? accountId, string? currentStatus, string? paymentCategory, string? OrganizationId, string? ClientId,string? PaymentTransactionId)
+    public async Task<IEnumerable<LfiTransactionalData>> GetTransactionalDataSearchByIdAsync(string? fromdate, string? toDate, string? consentId, string? accountId, string? currentStatus, string? paymentCategory, string? OrganizationId, string? ClientId, string? PaymentTransactionId)
     {
         try
         {
+            var consentRecords = await _consentDataHelper.GetConsentRecordsAsync(paymentCategory);
+
+            if (!consentRecords.Any())
+                return Enumerable.Empty<LfiTransactionalData>();
+
+            var table = ConsentDataHelper.CreateConsentIdTable(consentRecords);
+
+            if (table.Rows.Count == 0)
+                return Enumerable.Empty<LfiTransactionalData>();
+
             var parameters = new DynamicParameters();
 
+            parameters.Add("@ConsentIds", table.AsTableValuedParameter("dbo.ConsentIdTableType"));
             parameters.Add("FromDate", fromdate, DbType.String);
             parameters.Add("ToDate", toDate, DbType.String);
             parameters.Add("ConsentId", consentId, DbType.String);
@@ -72,11 +106,13 @@ public class LfiTransactionalDataService : ILfiTransactionalDataService
             parameters.Add("TppOrganizationId", OrganizationId, DbType.String);
             parameters.Add("TppClientId", ClientId, DbType.String);
             parameters.Add("PaymentTransactionId", PaymentTransactionId, DbType.String);
-            var result = await _idbConnection.QueryAsync<LfiTransactionalData>(
+            var result = (await _datasharingDbConnection.QueryAsync<LfiTransactionalData>(
                 _storedProcedureParams.Value.dataSharingSPParams!.RetrieveLfiTransactionalDataSearch!,
                 parameters,
                 commandType: CommandType.StoredProcedure
-            );
+            )).ToList();
+
+            MapConsentRecords(result, consentRecords);
             return result;
         }
         catch (Exception ex)
@@ -85,4 +121,34 @@ public class LfiTransactionalDataService : ILfiTransactionalDataService
             return null;
         }
     }
+
+    #region Private Consent Methods
+
+    private static void MapConsentRecords(
+    List<LfiTransactionalData> transactionalRecords,
+    List<LfiAccountConsentSummary> consentRecords)
+    {
+        var consentDictionary = consentRecords
+            .Where(x => !string.IsNullOrWhiteSpace(x.ConsentId))
+            .GroupBy(x => x.ConsentId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                x => x.Key,
+                x => x.First(),
+                StringComparer.OrdinalIgnoreCase);
+
+        foreach (var transaction in transactionalRecords)
+        {
+            if (!string.IsNullOrWhiteSpace(transaction.O3ConsentId) &&
+                consentDictionary.TryGetValue(transaction.O3ConsentId, out var consent))
+            {
+                //account.AccountType = consent.AccountType;
+                //account.AccountSubType ??= consent.AccountSubType;
+                //account.TppName ??= consent.TppName;
+                //account.TppId ??= consent.TppId;
+                transaction.Status ??= consent.Status;
+            }
+        }
+    }
+
+    #endregion
 }

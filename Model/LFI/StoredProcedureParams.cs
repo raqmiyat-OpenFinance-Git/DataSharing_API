@@ -3,6 +3,7 @@
     public class StoredProcedureParams
     {
         public DataSharingSPParams? dataSharingSPParams { get; set; }
+        public ConsentManagementSPParams? consentManagementSPParams { get; set; }
     }
     public class DataSharingSPParams
     {
@@ -209,5 +210,12 @@
         public string? GetAllTppCustomerAsync { get; set; }
         public string? GetTppCustomerByDateAsync { get; set; }
         public string? GetTppCustomerByIdAsync { get; set; }
+    }
+    public class ConsentManagementSPParams
+    {
+        public string? RetrieveConsentData { get; set; }
+
+        public string? RetrieveDatasharingConsentsData { get; set; }
+
     }
 }
