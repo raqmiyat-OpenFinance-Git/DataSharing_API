@@ -133,7 +133,8 @@
         public string? TppId { get; set; }
         public string? Status { get; set; }
 
-        public DateTime CreatedOn { get; set; }
+        public DateTime RequestCreatedOn { get; set; }
+        public DateTime ResponseCreatedOn { get; set; }
 
     }
 }

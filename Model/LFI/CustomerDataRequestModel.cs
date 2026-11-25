@@ -23,7 +23,8 @@
         public string? AccountId { get; set; }
         public string? Status { get; set; }
         public string? CreatedBy { get; set; }
-        public DateTime CreatedOn { get; set; }
+        public DateTime RequestCreatedOn { get; set; }
+        public DateTime ResponseCreatedOn { get; set; }
         public string? ModifiedBy { get; set; }
         public DateTime? ModifiedOn { get; set; }
         public string? RequestPayload { get; set; }

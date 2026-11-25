@@ -39,7 +39,9 @@
         public string? CreditorAccountId { get; set; }
         public string? Status { get; set; }
         public string? CreatedBy { get; set; }
-        public DateTime CreatedOn { get; set; }
+        public DateTime RequestCreatedOn { get; set; }
+        public DateTime ResponseCreatedOn { get; set; }
+
         public string? ModifiedBy { get; set; }
         public DateTime? ModifiedOn { get; set; }
         public DateTime FromDate { get; set; }

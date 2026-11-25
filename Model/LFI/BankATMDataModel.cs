@@ -94,7 +94,8 @@ namespace DataSharing_API.Model.LFI
         public DateTime Fromdate { get; set; }
         public DateTime Todate { get; set; }
         public string? CreatedBy { get; set; }
-        public DateTime? CreatedOn { get; set; }
+        public DateTime RequestCreatedOn { get; set; }
+        public DateTime ResponseCreatedOn { get; set; }
         public string? ModifiedBy { get; set; }
         public DateTime? ModifiedOn { get; set; }
 

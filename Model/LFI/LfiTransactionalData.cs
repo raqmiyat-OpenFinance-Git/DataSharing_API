@@ -27,7 +27,8 @@ public class LfiTransactionalData
 
     public string? Status { get; set; }
     public string? CreatedBy { get; set; }
-    public DateTime? CreatedOn { get; set; }
+    public DateTime RequestCreatedOn { get; set; }
+    public DateTime ResponseCreatedOn { get; set; }
     public string? ModifiedBy { get; set; }
     public DateTime? ModifiedOn { get; set; }
 
@@ -156,7 +157,7 @@ public class LfiTransactionalData
 
     public string? ResponseStatus { get; set; }
     public string? ResponseCreatedBy { get; set; }
-    public DateTime? ResponseCreatedOn { get; set; }
+  
     public string? ResponseModifiedBy { get; set; }
     public DateTime? ResponseModifiedOn { get; set; }
 
