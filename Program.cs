@@ -204,6 +204,7 @@ internal class Program
         services.AddTransient<ITppTransactionalDataService, TppTransactionalDataService>();
         services.AddTransient<ITppPartiesDataService, TppPartiesDataService>();
         services.AddTransient<ITppStatementDataService, TppStatementDataService>();
+        services.AddTransient<ITPPBankATMDataService, TPPBankATMDataService>();
         services.AddScoped<ConsentDataHelper>();
         services.AddTransient<HttpClientHandler>();
         services.AddTransient<Logger>(sp =>

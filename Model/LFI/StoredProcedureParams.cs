@@ -210,6 +210,13 @@
         public string? GetAllTppCustomerAsync { get; set; }
         public string? GetTppCustomerByDateAsync { get; set; }
         public string? GetTppCustomerByIdAsync { get; set; }
+
+
+        //TPPBank ATM Data 
+        public string? RetrieveTPPBankATMData { get; set; }
+        public string? RetrieveTPPBankATMDataByRefId { get; set; }
+        public string? RetrieveTPPBankATMDataSearch { get; set; }
+
     }
     public class ConsentManagementSPParams
     {
